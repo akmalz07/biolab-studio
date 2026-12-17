@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BioLab Studio — DNA Alignment, Epidemic SEIR &amp; Gene Explorer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="helix-mark" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="34" height="34">
+          <path d="M9 5c18 6 18 20 0 26" fill="none" stroke="#2dd4bf" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M27 5c-18 6-18 20 0 26" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="12" y1="10" x2="24" y2="10" stroke="#a78bfa" stroke-width="2"/>
+          <line x1="14" y1="18" x2="22" y2="18" stroke="#fb7185" stroke-width="2"/>
+          <line x1="12" y1="26" x2="24" y2="26" stroke="#34d399" stroke-width="2"/>
+        </svg>
+      </div>
+      <div>
+        <h1>BioLab Studio</h1>
+        <p class="brand-sub">Interactive Bioinformatics &amp; Computational Biology Lab</p>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" role="tablist" aria-label="Bioinformatics modules">
+      <button class="nav-tab active" data-tab="alignment" role="tab" aria-selected="true">
+        <span class="tab-dot teal"></span>DNA Alignment (NW / SW)
+      </button>
+      <button class="nav-tab" data-tab="epidemic" role="tab" aria-selected="false">
+        <span class="tab-dot rose"></span>Epidemic SEIR Lab
+      </button>
+      <button class="nav-tab" data-tab="genomics" role="tab" aria-selected="false">
+        <span class="tab-dot violet"></span>Gene &amp; Protein Explorer
+      </button>
+    </nav>
+
+    <div class="status-pill">
+      <span class="pulse"></span>
+      <span>Exact DP · RK4 · Central Dogma</span>
+    </div>
+  </header>
+
+  <main class="studio-main">
+    <!-- ==================== TAB 1: DNA SEQUENCE ALIGNMENT ==================== -->
+    <section id="tab-alignment" class="tab-panel active">
+      <div class="panel-header">
+        <div>
+          <h2>DNA Sequence Alignment Visualizer</h2>
+          <p>Compare biological sequences with exact <strong>Needleman-Wunsch (Global)</strong> or <strong>Smith-Waterman (Local)</strong> dynamic programming. Inspect every matrix cell, trace optimal paths, and tune scoring weights live.</p>
+        </div>
+        <div class="toolbar-inline">
+          <div class="seg-toggle" role="group" aria-label="Alignment algorithm">
+            <button class="seg-btn active" data-algo="nw">Needleman-Wunsch (Global)</button>
+            <button class="seg-btn" data-algo="sw">Smith-Waterman (Local)</button>
+          </div>
+          <select id="align-preset" class="control-select" aria-label="Biological preset">
+            <option value="sickle">HBB Normal vs Sickle-Cell (Glu6Val)</option>
+            <option value="motif">Conserved Promoter Motif (Local SW)</option>
+            <option value="spike">SARS-CoV-2 Deletion Indel</option>
+            <option value="insulin">Human vs Mouse Insulin Snippet</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="seq-inputs-grid">
+          <label class="input-field">
+            <span class="field-label">Sequence A (Reference, 5'→3')</span>
+            <input id="seq-a-input" type="text" class="mono seq-input" maxlength="24" value="ATGGTGCACCTGACTCCTGA" />
+          </label>
+          <label class="input-field">
+            <span class="field-label">Sequence B (Query / Variant, 5'→3')</span>
+            <input id="seq-b-input" type="text" class="mono seq-input" maxlength="24" value="ATGGTGCACCTGACTCCTGT" />
+          </label>
+        </div>
+
+        <div class="scoring-row">
+          <label class="slider-field">
+            <div class="slider-label"><span>Match Bonus</span><strong class="mono teal-txt" id="score-match-val">+2</strong></div>
+            <input id="score-match" type="range" min="1" max="5" step="1" value="2" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Mismatch Penalty</span><strong class="mono rose-txt" id="score-mismatch-val">-1</strong></div>
+            <input id="score-mismatch" type="range" min="-5" max="0" step="1" value="-1" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Gap Penalty</span><strong class="mono amber-txt" id="score-gap-val">-2</strong></div>
+            <input id="score-gap" type="range" min="-6" max="-1" step="1" value="-2" />
+          </label>
+          <div class="toolbar-inline right-align">
+            <button id="btn-animate-tb" class="btn btn-primary">▶ Animate Traceback</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid-4">
+        <div class="card kpi-card">
+          <span class="kpi-label">Alignment Score</span>
+          <span class="kpi-value mono teal-txt" id="align-score">0</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Sequence Identity</span>
+          <span class="kpi-value mono" id="align-identity">0%</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Aligned Length</span>
+          <span class="kpi-value mono" id="align-len">0 bp</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Indel Gaps</span>
+          <span class="kpi-value mono amber-txt" id="align-gaps">0</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Optimal Pairwise Alignment</h3>
+          <div class="base-legend mono small">
+            <span class="chip-base base-A">A</span>
+            <span class="chip-base base-T">T</span>
+            <span class="chip-base base-G">G</span>
+            <span class="chip-base base-C">C</span>
+            <span class="chip-base base-gap">-</span>
+          </div>
+        </div>
+        <div id="aligned-output" class="aligned-ribbon mono"></div>
+      </div>
+
+      <div class="grid-align-bottom">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Dynamic Programming Scoring Matrix</h3>
+              <span class="muted small">Click any cell (i, j) to inspect its Bellman recurrence. Highlighted cells trace the optimal path.</span>
+            </div>
+          </div>
+          <div class="matrix-scroll">
+            <table id="dp-matrix" class="dp-table mono"></table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Cell Recurrence Inspector</h3>
+            <span class="badge teal mono" id="cell-coords">(m, n)</span>
+          </div>
+          <div id="cell-inspector" class="inspector-body">
+            Click any cell in the DP matrix to view how diagonal (match/mismatch), up (gap in B), and left (gap in A) transitions compete.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: EPIDEMIC SEIR LAB ==================== -->
+    <section id="tab-epidemic" class="tab-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Epidemic SEIR &amp; Clinical Intervention Simulator</h2>
+          <p>Model infectious disease outbreaks with an exact 4th-order Runge-Kutta (RK4) SEIR solver paired with a live 2D spatial transmission simulation. Test vaccination thresholds, social distancing, and hospital ICU capacity.</p>
+        </div>
+        <div class="toolbar-inline">
+          <select id="seir-preset" class="control-select" aria-label="Disease preset">
+            <option value="covid">COVID-19 Wild-Type (R₀ = 2.8)</option>
+            <option value="flu">Seasonal Influenza (R₀ = 1.4)</option>
+            <option value="dengue">High-Transmission Urban (R₀ = 4.2)</option>
+            <option value="measles">Measles Outbreak (R₀ = 12.0)</option>
+          </select>
+          <button id="seir-sim-toggle" class="btn btn-primary">Pause Spatial</button>
+          <button id="seir-sim-reset" class="btn btn-ghost">Restart Outbreak</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sliders-grid-6">
+          <label class="slider-field">
+            <div class="slider-label"><span>Basic R₀</span><strong class="mono rose-txt" id="seir-r0-val">2.8</strong></div>
+            <input id="seir-r0" type="range" min="0.8" max="12.0" step="0.1" value="2.8" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Incubation (days)</span><strong class="mono" id="seir-inc-val">4.0</strong></div>
+            <input id="seir-inc" type="range" min="1.0" max="14.0" step="0.5" value="4.0" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Infectious (days)</span><strong class="mono" id="seir-inf-val">7.0</strong></div>
+            <input id="seir-inf" type="range" min="2.0" max="21.0" step="0.5" value="7.0" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Vaccinated (%)</span><strong class="mono violet-txt" id="seir-vax-val">0%</strong></div>
+            <input id="seir-vax" type="range" min="0" max="95" step="5" value="0" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>Distancing / Masks</span><strong class="mono teal-txt" id="seir-dist-val">0%</strong></div>
+            <input id="seir-dist" type="range" min="0" max="80" step="5" value="0" />
+          </label>
+          <label class="slider-field">
+            <div class="slider-label"><span>ICU Capacity (%)</span><strong class="mono amber-txt" id="seir-icu-val">12%</strong></div>
+            <input id="seir-icu" type="range" min="2" max="35" step="1" value="12" />
+          </label>
+        </div>
+      </div>
+
+      <div class="kpi-grid-5">
+        <div class="card kpi-card">
+          <span class="kpi-label">Effective R<sub>e</sub></span>
+          <span class="kpi-value mono" id="kpi-re">2.80</span>
+          <span class="small muted" id="kpi-re-status">Epidemic growing</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Herd Immunity p<sub>c</sub></span>
+          <span class="kpi-value mono violet-txt" id="kpi-herd">64.3%</span>
+          <span class="small muted">1 − 1 / R₀ threshold</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Peak Infectious</span>
+          <span class="kpi-value mono rose-txt" id="kpi-peak">17.2%</span>
+          <span class="small muted" id="kpi-peak-day">Day 53</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Total Attack Rate</span>
+          <span class="kpi-value mono" id="kpi-attack">92.3%</span>
+          <span class="small muted">Cumulative infected</span>
+        </div>
+        <div class="card kpi-card" id="kpi-icu-card">
+          <span class="kpi-label">Hospital ICU Status</span>
+          <span class="kpi-value mono" id="kpi-icu-status">OVERLOADED</span>
+          <span class="small muted" id="kpi-icu-sub">Peak exceeds capacity</span>
+        </div>
+      </div>
+
+      <div class="grid-2-col">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>SEIR Compartmental Trajectories (RK4 ODE)</h3>
+              <span class="muted small">160-day population fractions &amp; hospital ICU threshold</span>
+            </div>
+            <div class="legend-inline small">
+              <span><i class="dot cyan"></i>S</span>
+              <span><i class="dot amber"></i>E</span>
+              <span><i class="dot rose"></i>I</span>
+              <span><i class="dot emerald"></i>R</span>
+            </div>
+          </div>
+          <canvas id="seir-chart-canvas" width="600" height="340" class="full-canvas"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Live Spatial Transmission Simulator</h3>
+              <span class="muted small">160 agents · contact spread reflecting R₀, vaccination &amp; distancing</span>
+            </div>
+            <span class="mono small muted" id="spatial-counts">S:0 E:0 I:0 R:0</span>
+          </div>
+          <canvas id="seir-spatial-canvas" width="540" height="340" class="full-canvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: GENE & PROTEIN EXPLORER ==================== -->
+    <section id="tab-genomics" class="tab-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Interactive Gene, Mutation &amp; Protein Explorer</h2>
+          <p>Trace the Central Dogma from DNA → mRNA → Protein. Click any nucleotide below to introduce a point mutation and watch real-time clinical classification (Silent, Missense, or Nonsense) plus Kyte-Doolittle hydropathy shifts.</p>
+        </div>
+        <div class="toolbar-inline">
+          <select id="gene-preset" class="control-select" aria-label="Clinical gene preset">
+            <option value="hbb">HBB — Human Beta-Globin (Sickle-Cell Locus)</option>
+            <option value="tp53">TP53 — Tumor Suppressor (R175H Hotspot)</option>
+            <option value="ins">INS — Human Insulin B-Chain</option>
+            <option value="gfp">GFP — Fluorescent Chromophore (SYG)</option>
+          </select>
+          <button id="btn-apply-clinical-mut" class="btn btn-primary">Toggle Clinical Mutation</button>
+          <button id="btn-reset-gene" class="btn btn-ghost">Reset Wild-Type</button>
+        </div>
+      </div>
+
+      <div class="card variant-banner-card" id="variant-banner">
+        <div class="variant-main">
+          <span class="badge emerald" id="variant-badge">WILD-TYPE</span>
+          <strong id="variant-title">Reference coding sequence — no mutations introduced</strong>
+        </div>
+        <div class="small muted" id="variant-detail">Click any base tile in the DNA strand below (or click "Toggle Clinical Mutation") to simulate a single-nucleotide variant (SNV).</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Interactive Central Dogma Ribbon (Click any DNA base to mutate)</h3>
+            <span class="muted small" id="gene-description"></span>
+          </div>
+          <div class="mono small muted">
+            GC: <strong id="gene-gc">0%</strong> &middot;
+            T<sub>m</sub>: <strong id="gene-tm">0°C</strong> &middot;
+            MW: <strong id="gene-mw">0 kDa</strong>
+          </div>
+        </div>
+        <div id="codon-ribbon" class="codon-ribbon"></div>
+      </div>
+
+      <div class="grid-2-col">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Kyte-Doolittle Hydropathy Profile</h3>
+              <span class="muted small">&gt; 0 Hydrophobic core (buried / membrane) &nbsp;|&nbsp; &lt; 0 Hydrophilic surface</span>
+            </div>
+            <label class="small muted toolbar-inline">
+              <span>Window: <strong id="kd-win-val" class="mono">3</strong></span>
+              <input id="kd-window" type="range" min="1" max="7" step="2" value="3" style="width:76px;accent-color:#2dd4bf" />
+            </label>
+          </div>
+          <canvas id="hydropathy-canvas" width="580" height="290" class="full-canvas"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>2D Hydrophobic–Polar Folding Preview</h3>
+              <span class="muted small">Physicochemical clustering of translated amino acid residues</span>
+            </div>
+            <div class="legend-inline small">
+              <span><i class="dot amber"></i>Hydrophobic</span>
+              <span><i class="dot cyan"></i>Polar</span>
+              <span><i class="dot rose"></i>Acidic (−)</span>
+              <span><i class="dot violet"></i>Basic (+)</span>
+            </div>
+          </div>
+          <canvas id="folding-canvas" width="540" height="290" class="full-canvas"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="studio-footer">
+    <span>BioLab Studio &middot; Built with exact Dynamic Programming (NW/SW), RK4 SEIR ODEs, Spatial Agent Modeling &amp; Central Dogma Genomics.</span>
+    <span class="mono">Run Python tests: python -m unittest discover -s tests -v</span>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
